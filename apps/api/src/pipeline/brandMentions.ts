@@ -22,6 +22,9 @@ export interface MentionCandidate {
   handle: string | null;
   title: string | null;
   snippet: string | null;
+  // When Tavily could detect one (lib/tavily.ts) -- an estimate, and often null for social
+  // posts, but still the post's actual date rather than when we happened to find it.
+  publishedAt: Date | null;
 }
 
 // A search result the threat rules didn't flag becomes a mention when it names the brand
@@ -43,14 +46,35 @@ export function mentionFromResult(result: SearchResultLike, brand: { brandRoot: 
   const text = `${title ?? ""}\n${snippet ?? ""}`.toLowerCase().replace(/[\s._-]+/g, "");
   if (!brandMatcher(brand.brandRoot)(text)) return null;
 
-  return { url: result.url, platform, handle: account?.handle ?? null, title: title?.slice(0, 500) ?? null, snippet: snippet?.slice(0, 2000) ?? null };
+  return {
+    url: result.url,
+    platform,
+    handle: account?.handle ?? null,
+    title: title?.slice(0, 500) ?? null,
+    snippet: snippet?.slice(0, 2000) ?? null,
+    publishedAt: parsePublishedDate(result.publishedDate),
+  };
+}
+
+// Tavily's estimate, when present -- reject anything unparseable or in the future (a bad
+// estimate is worse than none: it would misreport a post as not-yet-posted).
+export function parsePublishedDate(raw: string | null | undefined, now: Date = new Date()): Date | null {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime()) || d.getTime() > now.getTime()) return null;
+  return d;
 }
 
 export async function recordMention(tx: Prisma.TransactionClient, brandId: string, m: MentionCandidate): Promise<boolean> {
   const now = new Date();
-  const existing = await tx.brandMention.findUnique({ where: { brandId_url: { brandId, url: m.url } }, select: { id: true } });
+  const existing = await tx.brandMention.findUnique({ where: { brandId_url: { brandId, url: m.url } }, select: { id: true, publishedAt: true } });
   if (existing) {
-    await tx.brandMention.update({ where: { id: existing.id }, data: { lastSeenAt: now } });
+    // Backfill if a later sighting's search happens to carry a date the first one didn't;
+    // never overwrite one we already have (Tavily's estimate can vary query to query).
+    await tx.brandMention.update({
+      where: { id: existing.id },
+      data: { lastSeenAt: now, ...(existing.publishedAt === null && m.publishedAt ? { publishedAt: m.publishedAt } : {}) },
+    });
     return false;
   }
   await tx.brandMention.create({ data: { brandId, ...m, firstSeenAt: now, lastSeenAt: now } });

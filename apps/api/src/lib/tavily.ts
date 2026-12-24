@@ -17,6 +17,11 @@ export interface TavilyResult {
   url: string;
   title: string | null;
   content: string | null;
+  // The source's publish/last-updated date, when Tavily can detect one (null otherwise --
+  // common for social posts). Only present because we ask for it (include_published_date);
+  // an estimate per Tavily's own docs, so can be later than the true publish date, but still
+  // far better than our own discovery time for "when was this actually posted" (mentions feed).
+  publishedDate: string | null;
 }
 
 export type TavilySearchOutcome =
@@ -55,6 +60,14 @@ async function countForBrand(brandId: string, now: Date): Promise<void> {
     ON CONFLICT ("brand_id", "period", "provider") DO UPDATE SET "count" = "brand_usage"."count" + 1`;
 }
 
+// Split out so the mapping (including the published-date pass-through) is unit-testable
+// against a saved response, without a network call.
+export function parseTavilyResults(body: { results?: Array<{ url?: string; title?: string; content?: string; published_date?: string }> }): TavilyResult[] {
+  return (body.results ?? [])
+    .filter((r): r is { url: string; title?: string; content?: string; published_date?: string } => typeof r.url === "string")
+    .map((r) => ({ url: r.url, title: r.title ?? null, content: r.content ?? null, publishedDate: r.published_date ?? null }));
+}
+
 export async function tavilySearch(
   query: string,
   options: { brandId: string; includeDomains?: string[]; excludeDomains?: string[]; timeRange: "week" | "month"; maxResults?: number },
@@ -73,15 +86,16 @@ export async function tavilySearch(
         ...(options.includeDomains ? { include_domains: options.includeDomains } : {}),
         ...(options.excludeDomains ? { exclude_domains: options.excludeDomains } : {}),
         time_range: options.timeRange,
+        // Beta per Tavily's docs as of 2026-12; no extra credit cost. Without this the
+        // field is simply absent, not an error, so this degrades gracefully if it's ever
+        // pulled -- every result just goes back to publishedDate: null.
+        include_published_date: true,
       }),
       signal: AbortSignal.timeout(30000),
     });
     if (!res.ok) return { status: "error", error: `HTTP ${res.status}: ${(await res.text()).slice(0, 200)}` };
-    const body = (await res.json()) as { results?: Array<{ url?: string; title?: string; content?: string }> };
-    const results = (body.results ?? [])
-      .filter((r): r is { url: string; title?: string; content?: string } => typeof r.url === "string")
-      .map((r) => ({ url: r.url, title: r.title ?? null, content: r.content ?? null }));
-    return { status: "ok", results };
+    const body = (await res.json()) as { results?: Array<{ url?: string; title?: string; content?: string; published_date?: string }> };
+    return { status: "ok", results: parseTavilyResults(body) };
   } catch (err: any) {
     return { status: "error", error: String(err?.message ?? err) };
   }

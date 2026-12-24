@@ -24,6 +24,7 @@ interface Mention {
   snippet: string | null;
   category: string | null;
   sentiment: string | null;
+  publishedAt: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
 }
@@ -194,7 +195,12 @@ export default function MentionsPage() {
                   <div className="text-[12.5px] text-subtle">
                     {m.handle && <b className="font-medium text-foreground">@{m.handle}</b>}
                     {m.handle && " · "}
-                    {PLATFORM_LABEL[m.platform] ?? m.platform} · <span title={fullDate(m.firstSeenAt)}>{timeAgo(m.firstSeenAt)}</span>
+                    {PLATFORM_LABEL[m.platform] ?? m.platform} ·{" "}
+                    {m.publishedAt ? (
+                      <span title={fullDate(m.publishedAt)}>Posted {timeAgo(m.publishedAt)}</span>
+                    ) : (
+                      <span title={fullDate(m.firstSeenAt)}>Found {timeAgo(m.firstSeenAt)}</span>
+                    )}
                   </div>
                   <a href={m.url} target="_blank" rel="noopener noreferrer" className="group inline-flex items-start gap-1 font-medium hover:text-primary">
                     <span className="min-w-0 [overflow-wrap:anywhere]">{m.title ?? m.url}</span>

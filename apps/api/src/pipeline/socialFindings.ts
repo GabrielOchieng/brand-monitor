@@ -124,6 +124,7 @@ export interface SearchResultLike {
   url: string;
   title?: string | null;
   content?: string | null;
+  publishedDate?: string | null;
 }
 
 export interface SocialCandidate {

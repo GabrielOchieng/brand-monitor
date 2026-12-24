@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { buildLabelPrompt, mentionFromResult, parseLabels } from "./brandMentions";
+import { describe, expect, it, vi } from "vitest";
+import type { Prisma } from "@prisma/client";
+import { buildLabelPrompt, mentionFromResult, parseLabels, parsePublishedDate, recordMention } from "./brandMentions";
+
+function fakeTx(existing: { id: string; publishedAt: Date | null } | null) {
+  const update = vi.fn().mockResolvedValue(undefined);
+  const create = vi.fn().mockResolvedValue(undefined);
+  const tx = { brandMention: { findUnique: vi.fn().mockResolvedValue(existing), update, create } };
+  return { tx: tx as unknown as Prisma.TransactionClient, update, create };
+}
 
 const brand = {
   brandRoot: "jambojet",
@@ -29,6 +37,58 @@ describe("mentionFromResult (2026-11-20 live results)", () => {
     expect(mentionFromResult({ url: "https://www.facebook.com/flyjambojet/posts/123", title: "Fly Jambojet - Facebook" }, brand)).toBeNull();
     expect(mentionFromResult({ url: "https://www.the-star.co.ke/news/jambojet", title: "Jambojet news" }, brand)).toBeNull();
     expect(mentionFromResult({ url: "https://www.instagram.com/p/abc", title: "Skyward Airlines on Instagram", content: "December is closer" }, brand)).toBeNull();
+  });
+
+  it("carries Tavily's published date through, when present", () => {
+    const withDate = mentionFromResult(
+      { url: "https://www.facebook.com/buzzroomkenya/videos/x", title: "A Jambojet post", publishedDate: "2026-09-10T12:00:00Z" },
+      brand
+    );
+    expect(withDate?.publishedAt).toEqual(new Date("2026-09-10T12:00:00Z"));
+
+    const withoutDate = mentionFromResult({ url: "https://www.tiktok.com/discover/jambojet", title: "Jambojet on TikTok" }, brand);
+    expect(withoutDate?.publishedAt).toBeNull();
+  });
+});
+
+describe("recordMention", () => {
+  const candidate = { url: "https://x.com/foo", platform: "x", handle: "foo", title: "t", snippet: "s", publishedAt: new Date("2026-09-10T00:00:00Z") };
+
+  it("creates a new mention with its published date", async () => {
+    const { tx, create } = fakeTx(null);
+    const isNew = await recordMention(tx, "brand_1", candidate);
+    expect(isNew).toBe(true);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ publishedAt: candidate.publishedAt }) }));
+  });
+
+  it("backfills a missing published date on an existing mention", async () => {
+    const { tx, update } = fakeTx({ id: "m1", publishedAt: null });
+    const isNew = await recordMention(tx, "brand_1", candidate);
+    expect(isNew).toBe(false);
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ publishedAt: candidate.publishedAt }) }));
+  });
+
+  it("never overwrites a published date it already has", async () => {
+    const original = new Date("2026-01-01T00:00:00Z");
+    const { tx, update } = fakeTx({ id: "m1", publishedAt: original });
+    await recordMention(tx, "brand_1", candidate);
+    const data = update.mock.calls[0][0].data;
+    expect(data.publishedAt).toBeUndefined();
+  });
+});
+
+describe("parsePublishedDate", () => {
+  const now = new Date("2026-12-24T00:00:00Z");
+
+  it("parses a valid ISO date", () => {
+    expect(parsePublishedDate("2026-09-10T12:00:00Z", now)).toEqual(new Date("2026-09-10T12:00:00Z"));
+  });
+
+  it("rejects missing, unparseable or future dates", () => {
+    expect(parsePublishedDate(null, now)).toBeNull();
+    expect(parsePublishedDate(undefined, now)).toBeNull();
+    expect(parsePublishedDate("not a date", now)).toBeNull();
+    expect(parsePublishedDate("2027-01-01T00:00:00Z", now)).toBeNull();
   });
 });
 

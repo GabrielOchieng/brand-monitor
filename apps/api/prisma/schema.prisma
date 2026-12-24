@@ -622,9 +622,13 @@ model BrandMention {
   category      String? // news | complaint | promotion | general
   sentiment     String? // positive | neutral | negative
   // Failed labelling attempts; labelling stops retrying a mention after a few.
-  labelAttempts Int      @default(0) @map("label_attempts")
-  firstSeenAt   DateTime @default(now()) @map("first_seen_at")
-  lastSeenAt    DateTime @default(now()) @map("last_seen_at")
+  labelAttempts Int       @default(0) @map("label_attempts")
+  // The post's actual date, when Tavily could detect one (lib/tavily.ts, brandMentions.ts) --
+  // null for most social posts. Never confuse with firstSeenAt below: a mention can be
+  // discovered long after it was posted.
+  publishedAt   DateTime? @map("published_at")
+  firstSeenAt   DateTime  @default(now()) @map("first_seen_at")
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at")
 
   @@unique([brandId, url])
   @@index([brandId, firstSeenAt])

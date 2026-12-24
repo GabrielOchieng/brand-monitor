@@ -1,10 +1,10 @@
 import { listMonitoredBrands } from "../lib/monitoredBrands";
 import { env } from "../env";
 import { withTenant } from "../lib/tenant";
-import { tavilySearch, type TavilyResult } from "../lib/tavily";
+import { tavilySearch } from "../lib/tavily";
 import { SOCIAL_SEARCH_DOMAINS } from "../lib/socialUrls";
 import { markSourceSuccess } from "../queue/health";
-import { classifySocialResult, recordSocialSighting, socialOwnIndicatorKeys } from "./socialFindings";
+import { classifySocialResult, recordSocialSighting, socialOwnIndicatorKeys, type SearchResultLike } from "./socialFindings";
 import { labelPendingMentions, mentionFromResult, recordMention } from "./brandMentions";
 import { brandMatcher } from "./nrdMonitorJob";
 import { classifyWebResult, recordWebFinding, webQueries } from "./webSearchFindings";
@@ -235,7 +235,7 @@ export async function runManualSocialSearch(organizationId: string, brandId: str
 // A fact-check article about the brand becomes an in-app notification linking to it, not a
 // finding: the article isn't the threat, and the account it describes is often already
 // gone. The analyst submits whatever is still live.
-export function isFactCheckAboutBrand(result: TavilyResult, brandRoot: string): boolean {
+export function isFactCheckAboutBrand(result: SearchResultLike, brandRoot: string): boolean {
   if (!FACT_CHECK_DOMAINS.some((d) => new URL(result.url).hostname.replace(/^www\./, "") === d)) return false;
   const text = `${result.title ?? ""} ${result.content ?? ""}`.toLowerCase().replace(/[\s._-]+/g, "");
   return brandMatcher(brandRoot)(text);
