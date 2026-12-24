@@ -78,6 +78,7 @@ export async function deleteOrganization(orgId: string, record: (tx: Prisma.Tran
         Prisma.sql`DELETE FROM takedown_automation_events WHERE organization_id = ${orgId}`,
         Prisma.sql`DELETE FROM alert_rules          WHERE organization_id = ${orgId}`,
         Prisma.sql`DELETE FROM notification_preferences WHERE organization_id = ${orgId}`,
+        Prisma.sql`DELETE FROM notification_policies   WHERE organization_id = ${orgId}`,
         Prisma.sql`DELETE FROM webhook_configs      WHERE organization_id = ${orgId}`,
         Prisma.sql`DELETE FROM auth_tokens          WHERE organization_id = ${orgId}`,
         Prisma.sql`UPDATE sessions SET active_org_id = NULL WHERE active_org_id = ${orgId}`,

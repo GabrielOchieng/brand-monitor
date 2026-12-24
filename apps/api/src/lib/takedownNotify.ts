@@ -1,7 +1,7 @@
 import { withTenant } from "./tenant";
 import { sendMail } from "./email";
 import { env } from "../env";
-import { filterRecipients } from "./notificationPreference";
+import { effectivePreference, filterRecipients } from "./notificationPreference";
 
 // Alerts about takedown reports (queued for veto, sent, failed, a reply came, sender broken):
 // the org's "takedown_activity" alert rule, in-app by default. Email goes to the org's owners
@@ -20,9 +20,12 @@ export async function notifyTakedown(orgId: string, findingId: string | null, me
     if (channels.includes("email") && opts.important) {
       const members = await tx.membership.findMany({ where: { organizationId: orgId, role: { in: ["owner", "admin"] } }, include: { user: true } });
       const prefs = await tx.notificationPreference.findMany({ where: { organizationId: orgId } });
+      const policy = await tx.notificationPolicy.findUnique({ where: { organizationId: orgId } });
+      const prefByUser = new Map(prefs.map((p) => [p.userId, p]));
+      const effectivePrefs = members.map((m) => ({ userId: m.userId, ...effectivePreference(prefByUser.get(m.userId) ?? null, policy) }));
       emails = filterRecipients(
         members.filter((m) => m.user.email).map((m) => ({ userId: m.userId, email: m.user.email })),
-        prefs,
+        effectivePrefs,
         { brandId, kind: "takedown_activity" }
       );
     }

@@ -1,7 +1,7 @@
 import { withTenant } from "../lib/tenant";
 import { sendAlertEmail } from "../lib/email";
 import { sendWebhook } from "../lib/webhookDelivery";
-import { filterRecipients } from "../lib/notificationPreference";
+import { effectivePreference, filterRecipients } from "../lib/notificationPreference";
 import { boss, QUEUE_ALERT_DISPATCH, WORKER_POLLING } from "./boss";
 
 const SEVERITY_RANK = ["low", "medium", "high", "critical"];
@@ -172,13 +172,16 @@ async function deliverChannel(
 
   try {
     if (channel === "email") {
-      const { members, prefs } = await withTenant(organizationId, async (tx) => ({
+      const { members, prefs, policy } = await withTenant(organizationId, async (tx) => ({
         members: await tx.membership.findMany({ where: { organizationId }, include: { user: true } }),
         prefs: await tx.notificationPreference.findMany({ where: { organizationId } }),
+        policy: await tx.notificationPolicy.findUnique({ where: { organizationId } }),
       }));
+      const prefByUser = new Map(prefs.map((p) => [p.userId, p]));
+      const effectivePrefs = members.map((m) => ({ userId: m.userId, ...effectivePreference(prefByUser.get(m.userId) ?? null, policy) }));
       const recipients = filterRecipients(
         members.filter((m) => m.user.email).map((m) => ({ userId: m.userId, email: m.user.email })),
-        prefs,
+        effectivePrefs,
         { brandId: finding.brandId, kind: rule.kind }
       );
       if (recipients.length > 0) {
