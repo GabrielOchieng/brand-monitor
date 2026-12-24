@@ -1,6 +1,7 @@
 import { withTenant } from "../lib/tenant";
 import { sendAlertEmail } from "../lib/email";
 import { sendWebhook } from "../lib/webhookDelivery";
+import { filterRecipients } from "../lib/notificationPreference";
 import { boss, QUEUE_ALERT_DISPATCH, WORKER_POLLING } from "./boss";
 
 const SEVERITY_RANK = ["low", "medium", "high", "critical"];
@@ -136,7 +137,7 @@ async function deliverChannel(
   channel: string,
   rule: RuleLike,
   data: AlertDispatchJobData,
-  finding: { identifier: string },
+  finding: { identifier: string; brandId: string },
   webhookConfig: { url: string; secret: string } | null
 ): Promise<void> {
   const { organizationId } = data;
@@ -171,8 +172,15 @@ async function deliverChannel(
 
   try {
     if (channel === "email") {
-      const members = await withTenant(organizationId, (tx) => tx.membership.findMany({ where: { organizationId }, include: { user: true } }));
-      const recipients = members.map((m) => m.user.email).filter(Boolean);
+      const { members, prefs } = await withTenant(organizationId, async (tx) => ({
+        members: await tx.membership.findMany({ where: { organizationId }, include: { user: true } }),
+        prefs: await tx.notificationPreference.findMany({ where: { organizationId } }),
+      }));
+      const recipients = filterRecipients(
+        members.filter((m) => m.user.email).map((m) => ({ userId: m.userId, email: m.user.email })),
+        prefs,
+        { brandId: finding.brandId, kind: rule.kind }
+      );
       if (recipients.length > 0) {
         await sendAlertEmail({
           to: recipients.join(","),
@@ -193,6 +201,8 @@ async function deliverChannel(
             organizationId,
             findingId: data.findingId,
             scanId: data.scanId,
+            brandId: finding.brandId,
+            kind: rule.kind,
             message: content.inApp,
           },
         })

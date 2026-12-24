@@ -8,6 +8,18 @@ Status: **originally design-only; the MVP (Stages A–F) and a series of follow-
 ## As built (updated 2026-10-08)
 
 ### Shipped
+- **Per-member notification preferences (2026-12-24):** alert rules (`routes/alertRules.ts`)
+  decide whether an alert fires for the org at all; a new `NotificationPreference` (per user per
+  org: `brandIds`, `mutedKinds`) decides whether a given member sees it in-app or gets the
+  email -- no row = no customization = sees/gets everything, same as every member before this
+  existed. `Notification` gained `brandId`/`kind`, set at creation by every notification source
+  (`queue/alertDispatch.ts`, `lib/takedownNotify.ts`, `pipeline/socialSearchMonitorJob.ts`'s
+  mention-spike/fact-check/manual-search notices, `routes/publicReports.ts`). Filtering logic is
+  pure and unit-tested (`lib/notificationPreference.ts`: `notificationPreferenceWhere` for the
+  in-app list's query, `filterRecipients` for the email recipient list). Settings UI at
+  `/settings/notifications` (distinct from the org-wide `/settings/alerts`), editable by any
+  member for their own account. Known gap, unaffected by this: a notification's "read" state is
+  still org-wide, not per-member.
 - **Mentions: share of voice on Compare (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 5):**
   `BrandCompareStats` gained `mentions30Days` (`lib/dashboardCompare.ts`, unit-tested), each
   brand's mentions-feed volume over the same 30-day window `takedownsLast30Days` already uses.

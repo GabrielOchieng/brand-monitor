@@ -1,16 +1,20 @@
 import type { FastifyInstance } from "fastify";
 import { authenticate } from "../lib/auth";
 import { withTenant } from "../lib/tenant";
+import { notificationPreferenceWhere } from "../lib/notificationPreference";
 
 export async function notificationsRoutes(app: FastifyInstance) {
   app.get("/api/notifications", { preHandler: authenticate }, async (request, reply) => {
     const orgId = request.auth!.orgId;
-    const [notifications, unreadCount] = await withTenant(orgId, (tx) =>
-      Promise.all([
-        tx.notification.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
-        tx.notification.count({ where: { readAt: null } }),
-      ])
-    );
+    const userId = request.auth!.userId;
+    const [notifications, unreadCount] = await withTenant(orgId, async (tx) => {
+      const pref = await tx.notificationPreference.findUnique({ where: { userId_organizationId: { userId, organizationId: orgId } } });
+      const where = notificationPreferenceWhere(pref);
+      return Promise.all([
+        tx.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 50 }),
+        tx.notification.count({ where: { ...where, readAt: null } }),
+      ]);
+    });
     return reply.send({ notifications, unreadCount });
   });
 
