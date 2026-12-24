@@ -854,11 +854,16 @@ export async function findingsRoutes(app: FastifyInstance) {
         where: { finding: { brandId: { in: ids } } },
         select: { status: true, requestedAt: true, resolvedAt: true, finding: { select: { brandId: true } } },
       });
+      const mentionRows = await tx.brandMention.findMany({
+        where: { brandId: { in: ids } },
+        select: { brandId: true, firstSeenAt: true },
+      });
 
       return buildBrandCompareStats(
         brandRows,
         findingRows,
         takedownRows.map((t) => ({ brandId: t.finding.brandId, status: t.status, requestedAt: t.requestedAt, resolvedAt: t.resolvedAt })),
+        mentionRows,
         new Date()
       );
     });

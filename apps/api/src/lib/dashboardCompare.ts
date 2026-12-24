@@ -28,12 +28,18 @@ export interface CompareTakedownInput {
   resolvedAt: Date | null;
 }
 
+export interface CompareMentionInput {
+  brandId: string;
+  firstSeenAt: Date;
+}
+
 const CLOSED = new Set(["false_positive", "resolved"]);
 
 export function buildBrandCompareStats(
   brands: CompareBrandInput[],
   findings: CompareFindingInput[],
   takedowns: CompareTakedownInput[],
+  mentions: CompareMentionInput[],
   now: Date
 ): BrandCompareStats[] {
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -52,6 +58,8 @@ export function buildBrandCompareStats(
     const takedownsLast30Days = brandTakedowns.filter((t) => t.status === "completed" && t.resolvedAt && t.resolvedAt >= monthAgo).length;
     const openTakedownCount = brandTakedowns.filter((t) => t.status === "requested" || t.status === "acknowledged").length;
 
+    const mentions30Days = mentions.filter((m) => m.brandId === brand.id && m.firstSeenAt >= monthAgo).length;
+
     return {
       brand: {
         id: brand.id,
@@ -67,6 +75,7 @@ export function buildBrandCompareStats(
       avgOpenScore,
       takedownsLast30Days,
       openTakedownCount,
+      mentions30Days,
     };
   });
 }

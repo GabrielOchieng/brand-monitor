@@ -10,7 +10,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { Panel, PanelHeader, PanelBody } from "../../components/ui/Panel";
 import { Banner } from "../../components/ui/Banner";
 import { ListPageSkeleton } from "../../components/PageSkeletons";
-import { SeverityCompareChart, TrendCompareChart } from "../../components/compare/CompareCharts";
+import { SeverityCompareChart, ShareOfVoiceChart, TrendCompareChart } from "../../components/compare/CompareCharts";
 
 export default function ComparePage() {
   const { orgId, isLoaded } = useSession();
@@ -78,6 +78,16 @@ export default function ComparePage() {
         </Panel>
       </div>
 
+      {brands.some((b) => b.mentions30Days > 0) && (
+        <Panel className="mt-4">
+          <PanelHeader title="Share of voice" />
+          <PanelBody>
+            <p className="mb-2 text-xs text-muted-foreground">Each brand's slice of the org's mentions feed, last 30 days.</p>
+            <ShareOfVoiceChart data={brands} />
+          </PanelBody>
+        </Panel>
+      )}
+
       <Panel className="mt-4">
         <PanelHeader title="All brands" count={brands.length} />
         <div className="overflow-x-auto">
@@ -91,6 +101,7 @@ export default function ComparePage() {
                 <th className="px-3.5 py-2 font-medium">Avg. open score</th>
                 <th className="px-3.5 py-2 font-medium">Taken down (30d)</th>
                 <th className="px-3.5 py-2 font-medium">Open takedowns</th>
+                <th className="px-3.5 py-2 font-medium">Mentions (30d)</th>
               </tr>
             </thead>
             <tbody>
@@ -109,6 +120,7 @@ export default function ComparePage() {
                   <td className="px-3.5 py-2.5 tabular">{b.avgOpenScore}</td>
                   <td className="px-3.5 py-2.5 tabular">{b.takedownsLast30Days}</td>
                   <td className="px-3.5 py-2.5 tabular">{b.openTakedownCount}</td>
+                  <td className="px-3.5 py-2.5 tabular">{b.mentions30Days}</td>
                 </tr>
               ))}
             </tbody>

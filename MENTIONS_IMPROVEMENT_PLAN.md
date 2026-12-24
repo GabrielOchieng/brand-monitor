@@ -1,7 +1,8 @@
 # Mentions: gaps vs. enterprise social listening tools
 
-Written 2026-12-24. Status: **plan, not approved** — research and reporting only, nothing
-below is implemented. Scope is the `/mentions` feed specifically (non-threat social posts),
+Written 2026-12-24. Status: **items 1–5 shipped 2026-12-24** (approved and built in one pass,
+each as its own PR); item 6 remains explicitly "not now". Scope is the `/mentions` feed
+specifically (non-threat social posts),
 not the threat-detection pipeline (`/threats`), which `ROADMAP.md` already benchmarks against
 brand-protection competitors (ZeroFox, BrandShield, Bolster, Netcraft), and not new social data
 sources, which `SOCIAL_LISTENING_PLAN.md` already covers (Meta comments, YouTube, LinkedIn/
@@ -108,7 +109,7 @@ re-litigated here).
 | 2 | ~~**Mention volume-over-time chart**~~ **Shipped 2026-12-24** (daily counts, sentiment-split, reusing the page's existing sentiment colours rather than Compare's `--series` tokens since this chart has only one brand, not several to tell apart) | Table-stakes per Brand24/Talkwalker; cheap once #1 ships | Small–medium |
 | 3 | ~~**Baseline-relative volume/negative-sentiment alert**~~ **Shipped 2026-12-24** (today vs. the trailing-14-day average mentions/day, not a fixed threshold — needs 5+ active baseline days and an absolute floor before it fires, so a brand's first week of mentions or a 0→1 blip never "spikes"; in-app notification only, deduped per brand per day) | Closes the biggest workflow gap (we currently alert on nothing in this feed) without over-building a numeric-threshold UI we don't have volume to justify | Medium |
 | 4 | ~~**Lightweight tagging**~~ **Shipped 2026-12-24** (free-text labels only, no assignment/workflow — keeps the feature's deliberate "read-only" design; new `BrandMention.tags`, normalized/deduped/capped server-side in `lib/mentionTags.ts`) | Some of Brand24's organizational value without committing to a triage system that contradicts the page's own stated purpose | Small–medium |
-| 5 | **Share of voice across our own monitored brands** (not external competitors), building on the Compare page just shipped | Cheapest way to approximate Brand24's headline differentiator — the data (mentions per brand) already exists, just needs cross-brand aggregation like Compare's | Small |
+| 5 | ~~**Share of voice across our own monitored brands**~~ **Shipped 2026-12-24** (not external competitors; new `BrandCompareStats.mentions30Days`, a "Share of voice" 100%-stacked bar plus a table column on `/compare`) | Cheapest way to approximate Brand24's headline differentiator — the data (mentions per brand) already exists, just needs cross-brand aggregation like Compare's | Small |
 | 6 | **Not now**: engagement/reach/influence scoring, real near-duplicate/story clustering | Both need either premium real-time data (already ruled out) or a dedicated ML pipeline disproportionate to a secondary, non-threat feed | — |
 
 ## Decisions needed from you
