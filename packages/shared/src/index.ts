@@ -77,6 +77,22 @@ export const PipelineRunSchema = z.object({
 });
 export type PipelineRun = z.infer<typeof PipelineRunSchema>;
 
+// Per-brand aggregates for comparing every brand an org monitors side by side
+// (GET /api/dashboard/compare) -- shared so the web page's chart/table code and the
+// API route agree on shape without a hand-duplicated interface (see dashboard/page.tsx's
+// locally-defined Summary for the single-brand endpoint, which this doesn't follow).
+export interface BrandCompareStats {
+  brand: { id: string; name: string; primaryDomain: string; monitoringPausedAt: string | null };
+  openTotal: number;
+  openBySeverity: Record<Severity, number>;
+  needsDecision: number;
+  newThisWeek: number;
+  newPerDay: number[];
+  avgOpenScore: number;
+  takedownsLast30Days: number;
+  openTakedownCount: number;
+}
+
 export function severityForScore(score: number): Severity {
   if (score >= 80) return "critical";
   if (score >= 60) return "high";

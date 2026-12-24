@@ -18,6 +18,7 @@ import { recordSocialSighting } from "../pipeline/socialFindings";
 import { allowManualSubmit } from "../lib/rateLimit";
 import { toCsv } from "../lib/csv";
 import { medianDays, perDay, topReason, webState } from "../lib/findingView";
+import { buildBrandCompareStats } from "../lib/dashboardCompare";
 import { SITE_GONE_WHERE } from "../lib/siteGone";
 
 // How long a "pending" AiExplanation row can sit before we treat it as an abandoned
@@ -833,5 +834,35 @@ export async function findingsRoutes(app: FastifyInstance) {
 
     if (!summary) return reply.status(404).send({ error: "no_brand" });
     return reply.send(summary);
+  });
+
+  // Every brand side by side (one findings query + one takedowns query for all of them,
+  // instead of looping /api/dashboard/summary's per-brand queries) -- for the Compare page.
+  // Unfiltered by pause state, same as GET /api/brands and the single-brand summary above:
+  // a paused brand keeps its collected data visible, it just stops gathering more.
+  app.get("/api/dashboard/compare", { preHandler: authenticate }, async (request, reply) => {
+    const brands = await withTenant(request.auth!.orgId, async (tx) => {
+      const brandRows = await tx.brand.findMany({ orderBy: { createdAt: "asc" } });
+      if (brandRows.length === 0) return [];
+      const ids = brandRows.map((b) => b.id);
+
+      const findingRows = await tx.finding.findMany({
+        where: { brandId: { in: ids } },
+        select: { brandId: true, severity: true, status: true, riskScore: true, firstDetectedAt: true },
+      });
+      const takedownRows = await tx.takedown.findMany({
+        where: { finding: { brandId: { in: ids } } },
+        select: { status: true, requestedAt: true, resolvedAt: true, finding: { select: { brandId: true } } },
+      });
+
+      return buildBrandCompareStats(
+        brandRows,
+        findingRows,
+        takedownRows.map((t) => ({ brandId: t.finding.brandId, status: t.status, requestedAt: t.requestedAt, resolvedAt: t.resolvedAt })),
+        new Date()
+      );
+    });
+
+    return reply.send({ brands });
   });
 }

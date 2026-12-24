@@ -452,7 +452,7 @@ The parked-page detector sometimes misreads one scan of a live site, so alerts a
 **Layout and design system** (console redesign, `UI_REDESIGN_PLAN.md`). Dark by default, with a light
 toggle in the top bar and the account menu (remembered per browser, applied before the first paint).
 Signed in, every page sits in one shell (`components/shell/`): a sidebar grouped as *Monitor*
-(Overview, Threats, Mentions), *Respond* (Takedowns, Public reports), *Configure* (Brands, Settings,
+(Overview, Threats, Mentions, Compare), *Respond* (Takedowns, Public reports), *Configure* (Brands, Settings,
 Team) and, for platform admins, *Platform* (Admin panel); a top bar with the **brand switcher** (every
 page shows the brand picked here), **search** (Ctrl/Cmd+K: any threat by domain, URL or handle, or any
 page), the **notifications** bell (latest alerts, mark all read) and the account menu (account and
@@ -462,7 +462,9 @@ access" opens the `/request-access` form; a visitor with a session goes
 straight to the Overview), the sign-in pages (`components/AuthCard.tsx`) and the public scam-report form
 (always light, because a brand's customers see it). Theme tokens are in `app/theme.css` (shadcn-style
 names plus severity colours), components in `components/ui/` (built on Radix: dialogs, menus, tabs,
-switches, toasts, in-page confirmations) and `components/threat/`. Domains, URLs and IPs are set in IBM
+switches, toasts, in-page confirmations) and `components/threat/`. Charts (Compare page) are Recharts,
+themed from the same tokens plus a fixed categorical palette (`--series-1..6`) for brand identity.
+Domains, URLs and IPs are set in IBM
 Plex Mono with look-alike characters (`acmeaír`, `jamb0jet`) highlighted.
 
 | Page | What it shows |
@@ -472,6 +474,7 @@ Plex Mono with look-alike characters (`acmeaír`, `jamb0jet`) highlighted.
 | **Threat page** (`/threats/[id]`) | Sticky header with severity, score, status, live state and the decision buttons (a bottom bar on phones), then tabs, linkable with `?tab=`: **Evidence** (screenshot or social post, AI explanation, public reports, why this score, triage with status / assignee / tags / notes, key facts), **Infrastructure** (registration, DNS, hosting, website, abuse contacts), **Related** (shared contact and payment details, same-registrar campaign), **History** (registration and site changes, evidence), **Takedown** (send a report: pick who to report to, prepare, review, edit and send from your mailbox; and the takedown log: the report-it-yourself kit and request outcomes). |
 | **Takedowns** (`/takedowns`) | Summary strip, a banner when automatic sending is off and why, tabs (Needs approval, Sending soon, Manual tasks, Failed, Test mode, Sent, Cancelled, Results) in the URL, and a table with a side panel per report: its text, the conversation so far, and every action its state allows (approve and send, send now, cancel, retry, mark reported, test to yourself, Right / Wrong for test-mode reports). Results: who answers and how fast, per channel, registrar and host. |
 | **Mentions** (`/mentions`) | Non-threat brand mentions for the selected brand: 7-day summary with the sentiment split, platform, category and sentiment filters, paging. |
+| **Compare** (`/compare`) | Every brand the org monitors side by side: open threats stacked by severity, a 14-day new-findings trend line per brand, and a table (open, needs a decision, new this week, average open score, taken down in 30 days, open takedowns). |
 | **Public reports** (`/reports`) | Scam reports from the public form, by status, with the threats they match; the form link per brand. |
 | **Notifications** (`/notifications`) | Every in-app alert; the bell shows the latest. |
 | **Brands** (`/brands`) | Per brand: details and delete, discovery keywords with the paired switch, official accounts and apps, visual reference, public report form. Tabs in `?tab=`; add a brand with `?add=1`. |
