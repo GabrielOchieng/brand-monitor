@@ -12,6 +12,7 @@ const GROUPS: Array<{ label: string; items: Array<{ href: string; label: string;
     items: [
       { href: "/settings/alerts", label: "Alerts" },
       { href: "/settings/webhook", label: "Webhook" },
+      { href: "/settings/notifications", label: "My notifications" },
     ],
   },
   {

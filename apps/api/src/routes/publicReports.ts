@@ -211,6 +211,8 @@ async function saveReport(
         data: {
           organizationId: brand.organizationId,
           findingId: findingId ?? matched[0] ?? null,
+          brandId: brand.id,
+          kind: "public_report",
           reportId: report.id,
           message: `Public report: ${what.slice(0, 120)}${linked}`,
         },

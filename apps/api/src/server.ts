@@ -12,6 +12,7 @@ import { accountRoutes } from "./routes/account";
 import { googleRoutes } from "./routes/google";
 import { adminRoutes } from "./routes/admin";
 import { notificationsRoutes } from "./routes/notifications";
+import { notificationPreferenceRoutes } from "./routes/notificationPreferences";
 import { webhookConfigRoutes } from "./routes/webhookConfig";
 import { alertRuleRoutes } from "./routes/alertRules";
 import { membersRoutes } from "./routes/members";
@@ -95,6 +96,7 @@ async function main() {
   await app.register(pipelineRoutes);
   await app.register(findingsRoutes);
   await app.register(notificationsRoutes);
+  await app.register(notificationPreferenceRoutes);
   await app.register(webhookConfigRoutes);
   await app.register(alertRuleRoutes);
   await app.register(membersRoutes);

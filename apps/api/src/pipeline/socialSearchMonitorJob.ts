@@ -115,7 +115,7 @@ async function checkMentionSpike(organizationId: string, brandId: string, brandN
         where: { organizationId, link: MENTION_SPIKE_LINK, message: { startsWith: prefix }, createdAt: { gte: todayStart } },
       });
       if (seen) return;
-      await tx.notification.create({ data: { organizationId, link: MENTION_SPIKE_LINK, message } });
+      await tx.notification.create({ data: { organizationId, brandId, kind: "mention_spike", link: MENTION_SPIKE_LINK, message } });
     });
   }
 }
@@ -271,7 +271,7 @@ export async function runManualSocialSearch(organizationId: string, brandId: str
   const outcome = await runSocialSearchForBrand(organizationId, brandId);
   const brand = await withTenant(organizationId, (tx) => tx.brand.findUnique({ where: { id: brandId }, select: { name: true } }));
   const message = manualSearchMessage(brand?.name ?? "this brand", outcome);
-  await withTenant(organizationId, (tx) => tx.notification.create({ data: { organizationId, message } }));
+  await withTenant(organizationId, (tx) => tx.notification.create({ data: { organizationId, brandId, kind: "manual_search", message } }));
 }
 
 // A fact-check article about the brand becomes an in-app notification linking to it, not a
@@ -304,6 +304,8 @@ export async function runFactCheckMonitorJob(): Promise<void> {
         await tx.notification.create({
           data: {
             organizationId,
+            brandId,
+            kind: "fact_check",
             link: result.url,
             message: `Fact-check published about ${brand.name}: ${(result.title ?? result.url).slice(0, 160)}`,
           },

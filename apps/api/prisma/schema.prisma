@@ -25,6 +25,7 @@ model Organization {
   autoTakedownAllowedBy String?      @map("auto_takedown_allowed_by") // admin's email
   brands                Brand[]
   memberships           Membership[]
+  notificationPreferences NotificationPreference[]
 
   @@map("organizations")
 }
@@ -44,6 +45,7 @@ model User {
   assignedFindings Finding[]    @relation("FindingAssignee")
   auth             UserAuth?
   sessions         Session[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -566,11 +568,41 @@ model Notification {
   // External page the notification is about (a fact-check article) -- set instead of
   // findingId/reportId.
   link           String?
+  // Denormalized at creation from whichever brand the event is about (null for something
+  // org-wide, like a takedown-sender failure with no single finding). Lets a member's
+  // NotificationPreference.brandIds filter the list without joining through findings.
+  brandId        String?   @map("brand_id")
+  // One of alertRules.ALERT_KINDS, or an ad hoc kind for a notification that isn't rule-driven
+  // (mention_spike, fact_check, manual_search) -- lets NotificationPreference.mutedKinds work
+  // for every notification, not just the ones that go through queue/alertDispatch.ts.
+  kind           String?
   message        String
   readAt         DateTime? @map("read_at")
   createdAt      DateTime  @default(now()) @map("created_at")
 
   @@map("notifications")
+}
+
+// A member's personal filter on top of the org's own alert rules (routes/alertRules.ts) --
+// those decide whether an alert fires for the org at all; this decides whether a given member
+// sees it in-app or gets the email. Missing row = no customization = sees/gets everything the
+// org's rules allow, exactly like every member today.
+model NotificationPreference {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id])
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  // Empty = every brand (the default). Non-empty = only notifications/emails for these brands;
+  // a notification with no brandId (org-wide) always gets through regardless.
+  brandIds       String[]     @default([]) @map("brand_ids")
+  // Alert kinds this member has personally muted -- opt-out, independent of the org's rules.
+  mutedKinds     String[]     @default([]) @map("muted_kinds")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([userId, organizationId])
+  @@map("notification_preferences")
 }
 
 model WebhookConfig {
