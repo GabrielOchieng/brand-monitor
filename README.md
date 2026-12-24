@@ -448,7 +448,10 @@ The parked-page detector sometimes misreads one scan of a live site, so alerts a
   never conflated (`BrandMention.publishedAt`, `lib/tavily.ts`'s `include_published_date`). A
   14-day volume chart above the list, stacked by sentiment, buckets each mention by its
   best-known actual date -- real publish date first, discovery time otherwise
-  (`lib/mentionTrend.ts`).
+  (`lib/mentionTrend.ts`). After each run, a baseline-relative check compares today's mention and
+  negative-sentiment counts against the trailing 14-day average and sends an in-app notification
+  on a real spike -- not a fixed threshold, and not before a brand has enough history to have a
+  baseline at all (`lib/mentionSpike.ts`, `pipeline/socialSearchMonitorJob.ts`).
 - **Fact-checks**: once a week, one search per brand on pesacheck.org. A new article about the
   brand raises an in-app notification (no finding; the article isn't the threat).
 
