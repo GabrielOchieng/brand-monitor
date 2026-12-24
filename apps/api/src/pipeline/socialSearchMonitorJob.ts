@@ -8,6 +8,8 @@ import { classifySocialResult, recordSocialSighting, socialOwnIndicatorKeys, typ
 import { labelPendingMentions, mentionFromResult, recordMention } from "./brandMentions";
 import { brandMatcher } from "./nrdMonitorJob";
 import { classifyWebResult, recordWebFinding, webQueries } from "./webSearchFindings";
+import { buildMentionTrend } from "../lib/mentionTrend";
+import { detectMentionSpike } from "../lib/mentionSpike";
 
 // Fifth finding source: fake social-media accounts, found through a web search engine
 // (lib/tavily.ts) because no platform offers a free API that searches other people's
@@ -77,6 +79,45 @@ async function brandPivotNumbers(organizationId: string, brandId: string, ownKey
     })
   );
   return rows.map((r) => r.value).filter((v) => !ownKeys.has(`phone:${v}`) && !ownKeys.has(`whatsapp:${v}`));
+}
+
+const MENTION_SPIKE_LINK = "/mentions";
+// More days than the UI chart's 14 so detectMentionSpike (lib/mentionSpike.ts) gets a full
+// baseline window before "today" -- the chart shows the most recent 14 of these.
+const SPIKE_TREND_DAYS = 15;
+
+// A baseline-relative spike notification (MENTIONS_IMPROVEMENT_PLAN.md item 3), deduped per
+// brand per day per kind (volume vs negative-sentiment) so a rerun later the same day --
+// including the manual "search now" button right after the cron -- doesn't double-alert.
+async function checkMentionSpike(organizationId: string, brandId: string, brandName: string, now: Date): Promise<void> {
+  const since = new Date(now.getTime() - SPIKE_TREND_DAYS * 86_400_000);
+  const rows = await withTenant(organizationId, (tx) =>
+    tx.brandMention.findMany({
+      where: { brandId, OR: [{ firstSeenAt: { gte: since } }, { publishedAt: { gte: since } }] },
+      select: { sentiment: true, firstSeenAt: true, publishedAt: true },
+    })
+  );
+  const spike = detectMentionSpike(buildMentionTrend(rows, now, SPIKE_TREND_DAYS));
+  if (!spike) return;
+
+  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const alerts: string[] = [];
+  if (spike.volumeSpike) {
+    alerts.push(`Mention volume spike for ${brandName}: ${spike.todayTotal} mentions today vs a usual ${spike.baselineTotal.toFixed(1)}/day.`);
+  }
+  if (spike.negativeSpike) {
+    alerts.push(`Negative mention spike for ${brandName}: ${spike.todayNegative} negative mentions today vs a usual ${spike.baselineNegative.toFixed(1)}/day.`);
+  }
+  for (const message of alerts) {
+    const prefix = message.slice(0, message.indexOf(":") + 1);
+    await withTenant(organizationId, async (tx) => {
+      const seen = await tx.notification.findFirst({
+        where: { organizationId, link: MENTION_SPIKE_LINK, message: { startsWith: prefix }, createdAt: { gte: todayStart } },
+      });
+      if (seen) return;
+      await tx.notification.create({ data: { organizationId, link: MENTION_SPIKE_LINK, message } });
+    });
+  }
 }
 
 export const FACT_CHECK_DOMAINS = ["pesacheck.org"];
@@ -196,6 +237,7 @@ export async function runSocialSearchForBrand(organizationId: string, brandId: s
   for (let i = 0; i < MAX_LABEL_BATCHES_PER_RUN; i++) {
     if ((await labelPendingMentions(organizationId, brandId, brand.name)) === 0) break;
   }
+  await checkMentionSpike(organizationId, brandId, brand.name, new Date());
   return outcome;
 }
 

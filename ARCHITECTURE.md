@@ -8,6 +8,17 @@ Status: **originally design-only; the MVP (Stages A–F) and a series of follow-
 ## As built (updated 2026-10-08)
 
 ### Shipped
+- **Mentions: baseline-relative spike alert (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 3):**
+  after each brand's daily social search, `lib/mentionSpike.ts` (`detectMentionSpike`, unit-tested,
+  no schema change) compares today's mention count and negative-sentiment count against the
+  trailing-14-day average from `lib/mentionTrend.ts` — not a fixed threshold, since a brand that
+  normally gets 20 mentions/day needs a much bigger jump than one that normally gets 1. Requires
+  5+ active baseline days and an absolute floor on top of 2× the baseline before it fires, so a
+  brand's first week or a 0→1 blip never "spikes". Wired into `pipeline/socialSearchMonitorJob.ts`
+  (`checkMentionSpike`, runs for both the daily cron and the dashboard's manual "search now"
+  button); fires an in-app notification linking to `/mentions`, deduped per brand per day per kind
+  (volume vs. negative) by checking for an existing same-day notification first.
+  `lib/notificationHref.ts` now treats a `link` starting with `/` as in-app, not external.
 - **Mentions: volume trend chart (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 2):** `GET
   /api/brands/:id/mentions` now also returns `trend`, a 14-day daily count stacked by sentiment
   (`lib/mentionTrend.ts`, unit-tested, no schema change), bucketed by each mention's best-known
