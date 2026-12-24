@@ -42,11 +42,14 @@ function sameSet(a: string[], b: string[]): boolean {
 }
 
 // Compares only facts known on BOTH sides -- a field that was or is missing (lookup failed,
-// registry doesn't publish it, or the column didn't exist yet) is never a "change". Registrar
-// name, dates and status codes are compared only when both readings came from the same
+// registry doesn't publish it, or the column didn't exist yet) is never a "change". Every
+// field, including nameservers, is compared only when both readings came from the same
 // source: RDAP and WHOIS spell registrar names differently ("Tucows Domains Inc." vs
-// "TUCOWS.COM, CO.") and publish different subsets of status codes, so a source switch
-// would otherwise look like a change. Nameservers are normalized and compared regardless.
+// "TUCOWS.COM, CO."), publish different subsets of status codes, and -- for some ccTLDs,
+// e.g. .pl -- WHOIS's legacy text format loses nameservers past the first that RDAP reports
+// in full (rambojet.pl, 2026-12-22: WHOIS fallback read 1 of its 3 nameservers, which then
+// diffed as "changed" against the next RDAP-sourced read). A source switch would otherwise
+// look like a change.
 export function diffRegistration(
   prev: PreviousRegistration | null,
   next: RegistrationInfo | null,
@@ -56,13 +59,13 @@ export function diffRegistration(
   const changes: RegistrationChange[] = [];
 
   if (next) {
-    const prevNs = normalizeNameservers(prev.nameservers);
-    const nextNs = normalizeNameservers(next.nameservers);
-    if (prevNs.length > 0 && nextNs.length > 0 && !sameSet(prevNs, nextNs)) {
-      changes.push({ field: "nameservers", oldValue: prevNs.join(", "), newValue: nextNs.join(", "), alert: true });
-    }
-
     if (prev.whoisSource === next.source) {
+      const prevNs = normalizeNameservers(prev.nameservers);
+      const nextNs = normalizeNameservers(next.nameservers);
+      if (prevNs.length > 0 && nextNs.length > 0 && !sameSet(prevNs, nextNs)) {
+        changes.push({ field: "nameservers", oldValue: prevNs.join(", "), newValue: nextNs.join(", "), alert: true });
+      }
+
       if (prev.registrar && next.registrar && prev.registrar.trim().toLowerCase() !== next.registrar.trim().toLowerCase()) {
         changes.push({ field: "registrar", oldValue: prev.registrar, newValue: next.registrar, alert: true });
       }

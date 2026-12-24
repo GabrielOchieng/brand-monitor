@@ -87,6 +87,18 @@ describe("diffRegistration", () => {
     expect(changes).toEqual([]);
   });
 
+  // rambojet.pl, 2026-12-22: WHOIS's legacy text format for .pl only surfaces the first of
+  // its 3 nameservers; the other 2 land in a bucket we don't read. That looked like a real
+  // change whenever a flaky RDAP lookup fell back to WHOIS, then back to RDAP next run.
+  it("ignores a nameserver difference across RDAP and WHOIS", () => {
+    const changes = diffRegistration(
+      { ...prev, whoisSource: "rdap", nameservers: ["dns.home.pl", "dns2.home.pl", "dns3.home.pl"] },
+      { ...next, source: "whois", nameservers: ["dns.home.pl"] },
+      ["34.111.179.208"]
+    );
+    expect(changes).toEqual([]);
+  });
+
   it("never treats a missing value as a change", () => {
     const changes = diffRegistration(
       { ...prev, lastChangedAt: null, expiresAt: null, statusCodes: [], aRecords: [] },
