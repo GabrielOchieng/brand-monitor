@@ -443,7 +443,9 @@ The parked-page detector sometimes misreads one scan of a live site, so alerts a
   extra search credits. One AI call after each run labels up to 25 new mentions with a category
   and sentiment. Every stored mention is re-checked against the current threat rules each run,
   and one that now counts as a threat moves to the threat feed. It's a sample (~30–40 posts a
-  run), not full social listening.
+  run), not full social listening. Shows Tavily's detected publish date when it has one
+  ("Posted …"), falling back to our own discovery time ("Found …") when it doesn't — the two are
+  never conflated (`BrandMention.publishedAt`, `lib/tavily.ts`'s `include_published_date`).
 - **Fact-checks**: once a week, one search per brand on pesacheck.org. A new article about the
   brand raises an in-app notification (no finding; the article isn't the threat).
 
