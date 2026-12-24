@@ -1,4 +1,4 @@
-import { Flag, LayoutDashboard, ListChecks, MessagesSquare, Settings, ShieldAlert, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Flag, LayoutDashboard, ListChecks, MessagesSquare, Settings, ShieldAlert, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; Icon: LucideIcon; match?: string[] };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -11,6 +11,7 @@ export const NAV: NavGroup[] = [
       { href: "/dashboard", label: "Overview", Icon: LayoutDashboard },
       { href: "/threats", label: "Threats", Icon: ListChecks },
       { href: "/mentions", label: "Mentions", Icon: MessagesSquare },
+      { href: "/compare", label: "Compare", Icon: BarChart3 },
     ],
   },
   {
