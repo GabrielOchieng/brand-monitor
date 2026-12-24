@@ -7,8 +7,13 @@ import { createRateLimiter } from "../lib/rateLimit";
 import { normalizeEmail } from "../auth/crypto";
 import { issueToken, revokeTokens } from "../auth/tokens";
 import { sendInviteEmail } from "../auth/emails";
+import { getEffectivePreference, saveNotificationPreference } from "./notificationPreferences";
 
 const PatchMemberRoleSchema = z.object({ role: z.enum(VALID_ROLES) });
+const PreferenceSchema = z.object({
+  brandIds: z.array(z.string()).max(200),
+  mutedKinds: z.array(z.string()).max(50),
+});
 const InviteSchema = z.object({ email: z.string().trim().min(3).max(254).email(), role: z.enum(VALID_ROLES) });
 const allowInviteForOrg = createRateLimiter(20, 24 * 60 * 60 * 1000);
 
@@ -137,6 +142,37 @@ export async function membersRoutes(app: FastifyInstance) {
         return reply.status(502).send({ error: "email_failed" });
       }
       return reply.status(201).send({ email, role });
+    }
+  );
+
+  // owner/admin editing another member's own notification preference directly (as opposed to
+  // the org-wide default in /api/notification-policy). Same shape and normalization as the
+  // self-service routes in routes/notificationPreferences.ts.
+  app.get(
+    "/api/organization/members/:userId/notification-preferences",
+    { preHandler: [authenticate, requireRole("owner", "admin")] },
+    async (request, reply) => {
+      const { userId } = request.params as { userId: string };
+      const orgId = request.auth!.orgId;
+      const isMember = await withTenant(orgId, (tx) => tx.membership.findFirst({ where: { userId, organizationId: orgId } }));
+      if (!isMember) return reply.status(404).send({ error: "not_found" });
+      const effective = await withTenant(orgId, (tx) => getEffectivePreference(tx, orgId, userId));
+      return reply.send(effective);
+    }
+  );
+
+  app.put(
+    "/api/organization/members/:userId/notification-preferences",
+    { preHandler: [authenticate, requireRole("owner", "admin")] },
+    async (request, reply) => {
+      const { userId } = request.params as { userId: string };
+      const parsed = PreferenceSchema.safeParse(request.body);
+      if (!parsed.success) return reply.status(400).send({ error: "invalid_request", details: parsed.error.flatten() });
+      const orgId = request.auth!.orgId;
+      const isMember = await withTenant(orgId, (tx) => tx.membership.findFirst({ where: { userId, organizationId: orgId } }));
+      if (!isMember) return reply.status(404).send({ error: "not_found" });
+      const effective = await withTenant(orgId, (tx) => saveNotificationPreference(tx, orgId, userId, parsed.data));
+      return reply.send(effective);
     }
   );
 

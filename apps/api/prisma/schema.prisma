@@ -26,6 +26,7 @@ model Organization {
   brands                Brand[]
   memberships           Membership[]
   notificationPreferences NotificationPreference[]
+  notificationPolicy    NotificationPolicy?
 
   @@map("organizations")
 }
@@ -603,6 +604,26 @@ model NotificationPreference {
 
   @@unique([userId, organizationId])
   @@map("notification_preferences")
+}
+
+// Org-wide notification policy, set by an owner/admin (Settings -> My notifications ->
+// Organization defaults): a default for members who haven't customized their own
+// NotificationPreference, plus kinds that are muted for everyone with no override possible.
+// One row per org, same shape as WebhookConfig.
+model NotificationPolicy {
+  id                String       @id @default(cuid())
+  organizationId    String       @unique @map("organization_id")
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  // Applied only to a member with no NotificationPreference row of their own -- once they (or
+  // an admin on their behalf) customize it, their own choice takes over completely.
+  defaultBrandIds   String[]     @default([]) @map("default_brand_ids")
+  defaultMutedKinds String[]     @default([]) @map("default_muted_kinds")
+  // Always muted for every member, on top of their own mutedKinds -- nobody can un-mute these,
+  // not even by customizing their own preference.
+  lockedKinds       String[]     @default([]) @map("locked_kinds")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@map("notification_policies")
 }
 
 model WebhookConfig {

@@ -312,6 +312,17 @@ join through findings); `NotificationPreference` holds each member's choices
 (`lib/notificationPreference.ts`). One known gap: a notification's "read" state is still
 org-wide, not per-member -- unaffected by this, but worth knowing.
 
+**Admin control over notifications**: owners and admins get an "Organization defaults" section
+at the top of `/settings/notifications` -- a default brand/muted-kind filter applied only to a
+member with no preference row of their own, plus "locked" alert kinds that are always muted for
+everyone, with no override possible (unioned into every member's effective muted kinds
+regardless of their own choice). An owner/admin can also edit any one member's preference
+directly, from **Team** (bell icon on a member row → `/team/[userId]/notifications`), using the
+same component pointed at a different endpoint. `NotificationPolicy` holds the org-wide row
+(one per org, like `WebhookConfig`); `effectivePreference(pref, policy)` combines a member's own
+row (or the org default, if they have none) with the locked kinds into what actually gets used
+for both the in-app list and email delivery (`lib/notificationPreference.ts`).
+
 The parked-page detector sometimes misreads one scan of a live site, so alerts are debounced:
 `website_activated` fires only once per finding, and "down" needs two consecutive scans.
 
@@ -499,8 +510,8 @@ Plex Mono with look-alike characters (`acmeaír`, `jamb0jet`) highlighted.
 | **Public reports** (`/reports`) | Scam reports from the public form, by status, with the threats they match; the form link per brand. |
 | **Notifications** (`/notifications`) | Every in-app alert; the bell shows the latest. |
 | **Brands** (`/brands`) | Per brand: details and delete, discovery keywords with the paired switch, official accounts and apps, visual reference, public report form. Tabs in `?tab=`; add a brand with `?add=1`. |
-| **Settings** (`/settings/...`) | One page per section: **Alerts**, **Webhook**, **My notifications** (per-member brand/kind filter on top of the org's alert rules), and for takedown reporting **Setup** (a checklist of what's left before reports go out on their own, the organization and per-brand switches, Stop all sending), **Sending rules** (test mode or live, which threats qualify, hold before sending, limits, follow-ups, channels), **Sender mailbox**, **Authorization**, **Report templates**, **Report recipients**, **Cloudflare** and **History**. Old `/settings?section=` links redirect. |
-| **Team** (`/team`) | Invite people, change roles, remove members, pending invites. |
+| **Settings** (`/settings/...`) | One page per section: **Alerts**, **Webhook**, **My notifications** (per-member brand/kind filter on top of the org's alert rules, plus an owner/admin-only "Organization defaults and locked kinds" section), and for takedown reporting **Setup** (a checklist of what's left before reports go out on their own, the organization and per-brand switches, Stop all sending), **Sending rules** (test mode or live, which threats qualify, hold before sending, limits, follow-ups, channels), **Sender mailbox**, **Authorization**, **Report templates**, **Report recipients**, **Cloudflare** and **History**. Old `/settings?section=` links redirect. |
+| **Team** (`/team`) | Invite people, change roles, remove members, pending invites, and (owner/admin) a bell icon per member to edit their notification preferences directly at `/team/[userId]/notifications`. |
 | **Account and security** (`/account`) | Profile, password, two-factor sign-in, Google sign-in, email, signed-in devices. |
 | **Public report form** (`/report/<token>`) | No login. |
 

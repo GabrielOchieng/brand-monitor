@@ -37,6 +37,37 @@ export function notificationPreferenceWhere(pref: NotificationPreferenceLike | n
   return and.length > 0 ? { AND: and } : {};
 }
 
+export interface NotificationPolicyLike {
+  defaultBrandIds: string[];
+  defaultMutedKinds: string[];
+  lockedKinds: string[];
+}
+
+export interface EffectivePreference extends NotificationPreferenceLike {
+  // False once a member has any NotificationPreference row of their own, even an empty one --
+  // from then on their own choice fully replaces the org default, forever (no org default
+  // ever overrides a row that exists). True only for a member with no row at all.
+  customized: boolean;
+  lockedKinds: string[];
+}
+
+// What a member actually sees/gets, combining their own preference (if any) with the org's
+// policy: an org default only applies when the member has never customized; locked kinds are
+// always muted for everyone, unioned in on top of whatever else is muted, with no way to
+// override them (not even by the member's own preference or the org default).
+export function effectivePreference(
+  pref: NotificationPreferenceLike | null,
+  policy: NotificationPolicyLike | null,
+): EffectivePreference {
+  const customized = pref !== null;
+  const base: NotificationPreferenceLike = customized
+    ? pref
+    : { brandIds: policy?.defaultBrandIds ?? [], mutedKinds: policy?.defaultMutedKinds ?? [] };
+  const lockedKinds = policy?.lockedKinds ?? [];
+  const mutedKinds = [...new Set([...base.mutedKinds, ...lockedKinds])];
+  return { brandIds: base.brandIds, mutedKinds, customized, lockedKinds };
+}
+
 export interface RecipientCandidate {
   userId: string;
   email: string;

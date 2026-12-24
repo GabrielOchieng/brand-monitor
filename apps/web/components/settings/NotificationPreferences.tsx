@@ -9,10 +9,16 @@ import { Section } from "./Section";
 interface Preference {
   brandIds: string[];
   mutedKinds: string[];
+  // Present only on GET: false when this member has no NotificationPreference row of their
+  // own yet, meaning brandIds/mutedKinds above are the org's default, not a personal choice.
+  customized?: boolean;
+  // Always muted for everyone org-wide (Settings -> Organization defaults); shown
+  // checked+disabled here, never actually sent back on save.
+  lockedKinds?: string[];
 }
 
 // Keep in sync with apps/api/src/lib/notificationKinds.ts.
-const KIND_LABELS: Record<string, string> = {
+export const KIND_LABELS: Record<string, string> = {
   severity_threshold: "Severity threshold reached",
   new_finding: "New finding",
   score_increase: "Score increase",
@@ -25,11 +31,13 @@ const KIND_LABELS: Record<string, string> = {
   fact_check: "Fact-check published",
   manual_search: "Manual search finished",
 };
-const KIND_ORDER = Object.keys(KIND_LABELS);
+export const KIND_ORDER = Object.keys(KIND_LABELS);
 
 // Personal filter on top of the org's own alert rules (Settings -> Alerts): which brands to be
 // notified about, and which alert kinds to mute, for this one member's in-app list and emails.
-export function NotificationPreferences({ editable }: { editable: boolean }) {
+// `endpoint` lets an admin point this at another member's preference instead of their own
+// (components/TeamMembers.tsx -> /team/[userId]/notifications).
+export function NotificationPreferences({ editable, endpoint = "/api/notification-preferences" }: { editable: boolean; endpoint?: string }) {
   const { brands } = useBrands();
   const [pref, setPref] = useState<Preference | null>(null);
   const [saving, setSaving] = useState(false);
@@ -37,23 +45,24 @@ export function NotificationPreferences({ editable }: { editable: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<Preference>("/api/notification-preferences")
+    apiFetch<Preference>(endpoint)
       .then(setPref)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
+  }, [endpoint]);
 
   async function save(next: Preference) {
     const previous = pref;
-    setPref(next);
+    setPref({ ...next, customized: true });
     setSaving(true);
     setSaved(false);
     setError(null);
     try {
-      await apiFetch<Preference>("/api/notification-preferences", {
+      const saved = await apiFetch<Preference>(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
+        body: JSON.stringify({ brandIds: next.brandIds, mutedKinds: next.mutedKinds }),
       });
+      setPref(saved);
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     } catch (err) {
@@ -78,6 +87,9 @@ export function NotificationPreferences({ editable }: { editable: boolean }) {
 
   return (
     <div className="space-y-8">
+      {pref && pref.customized === false && (
+        <p className="text-[12.5px] text-muted-foreground">Using the organization's default -- changing anything below makes this your own personal choice from now on.</p>
+      )}
       <Section
         title="Brands"
         description="Which brands' in-app notifications and alert emails you get. Pick none to get every brand the org monitors -- the default for everyone until they customize this."
@@ -126,11 +138,13 @@ export function NotificationPreferences({ editable }: { editable: boolean }) {
           <ul className="grid gap-2 sm:grid-cols-2">
             {KIND_ORDER.map((kind) => {
               const muted = pref.mutedKinds.includes(kind);
+              const locked = (pref.lockedKinds ?? []).includes(kind);
               return (
                 <li key={kind}>
                   <label className="flex items-center gap-2 text-[13px] text-foreground">
-                    <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={muted} disabled={!editable || saving} onChange={() => toggleKind(kind)} />
+                    <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={muted} disabled={!editable || saving || locked} onChange={() => toggleKind(kind)} />
                     <span className={muted ? "text-muted-foreground line-through" : ""}>{KIND_LABELS[kind]}</span>
+                    {locked && <span className="text-[11px] text-muted-foreground">(muted org-wide)</span>}
                   </label>
                 </li>
               );

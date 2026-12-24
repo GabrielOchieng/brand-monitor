@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Mail, UserMinus } from "lucide-react";
+import Link from "next/link";
+import { Bell, Mail, UserMinus } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useSession } from "../lib/session";
 import { LoadingRegion, SkeletonList } from "./Skeleton";
@@ -141,6 +142,14 @@ export function TeamMembers() {
                   {m.userId === userId && <Pill tone="neutral">You</Pill>}
                 </div>
                 <div className="flex items-center gap-1.5">
+                  {canInvite && (
+                    <Button size="sm" variant="ghost" asChild aria-label={`Notification settings for ${m.email}`}>
+                      <Link href={`/team/${m.userId}/notifications`}>
+                        <Bell />
+                        <span className="max-sm:hidden">Notifications</span>
+                      </Link>
+                    </Button>
+                  )}
                   {isOwner && m.userId !== userId ? (
                     <>
                       <Select value={m.role} onChange={(e) => changeRole(m, e.target.value)} className="h-7 w-auto" aria-label={`Role for ${m.email}`}>

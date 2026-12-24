@@ -8,6 +8,25 @@ Status: **originally design-only; the MVP (Stages A–F) and a series of follow-
 ## As built (updated 2026-10-08)
 
 ### Shipped
+- **Admin control over notification preferences (2026-12-24):** a new `NotificationPolicy` (one
+  row per org, like `WebhookConfig`: `defaultBrandIds`, `defaultMutedKinds`, `lockedKinds`) lets
+  an owner/admin set an org-wide default for members who haven't customized their own
+  preference, and "lock" alert kinds that are always muted for everyone with no override
+  possible (unioned into the effective muted set regardless of a member's own choice or the
+  default). `effectivePreference(pref, policy)` (`lib/notificationPreference.ts`, unit-tested)
+  combines the two into what's actually used; `pref === null` (no row at all) is the only case
+  the org default applies to -- once a member has any row, even an empty one, their own choice
+  fully overrides it from then on. Wired into every place that used to read a raw
+  `NotificationPreference` row directly: `routes/notifications.ts` (in-app list),
+  `queue/alertDispatch.ts` and `lib/takedownNotify.ts` (email recipients -- computed for every
+  member, not just those with a row, so the org default reaches members without one). An
+  owner/admin also edits any one member's preference directly from `/team` (a bell icon per
+  row → `/team/[userId]/notifications`, new routes `GET`/`PUT
+  /api/organization/members/:userId/notification-preferences`); the self-service and
+  admin-on-behalf-of routes share one upsert helper (`routes/notificationPreferences.ts`).
+  `/settings/notifications` gained an "Organization defaults" section, visible only to
+  owners/admins, above the existing per-member filter (which now shows "using your
+  organization's default" when uncustomized, and locked kinds as checked+disabled).
 - **Per-member notification preferences (2026-12-24):** alert rules (`routes/alertRules.ts`)
   decide whether an alert fires for the org at all; a new `NotificationPreference` (per user per
   org: `brandIds`, `mutedKinds`) decides whether a given member sees it in-app or gets the

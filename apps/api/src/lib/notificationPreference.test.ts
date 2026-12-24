@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterRecipients, normalizeBrandIds, normalizeMutedKinds, notificationPreferenceWhere } from "./notificationPreference";
+import { effectivePreference, filterRecipients, normalizeBrandIds, normalizeMutedKinds, notificationPreferenceWhere } from "./notificationPreference";
 
 describe("normalizeBrandIds", () => {
   it("keeps only ids that belong to the org", () => {
@@ -40,6 +40,40 @@ describe("notificationPreferenceWhere", () => {
   it("restricts to chosen brands but lets a brandless notice through", () => {
     const where = notificationPreferenceWhere({ brandIds: ["b1"], mutedKinds: [] });
     expect(where).toEqual({ AND: [{ OR: [{ brandId: null }, { brandId: { in: ["b1"] } }] }] });
+  });
+});
+
+describe("effectivePreference", () => {
+  it("defaults to all-brands, nothing muted with no preference and no policy", () => {
+    expect(effectivePreference(null, null)).toEqual({ brandIds: [], mutedKinds: [], customized: false, lockedKinds: [] });
+  });
+
+  it("uses the member's own preference as-is when they've customized, ignoring org defaults", () => {
+    const pref = { brandIds: ["b1"], mutedKinds: ["new_finding"] };
+    const policy = { defaultBrandIds: ["b2"], defaultMutedKinds: ["takedown_activity"], lockedKinds: [] };
+    expect(effectivePreference(pref, policy)).toEqual({ brandIds: ["b1"], mutedKinds: ["new_finding"], customized: true, lockedKinds: [] });
+  });
+
+  it("falls back to the org's defaults when the member has no preference of their own", () => {
+    const policy = { defaultBrandIds: ["b2"], defaultMutedKinds: ["takedown_activity"], lockedKinds: [] };
+    expect(effectivePreference(null, policy)).toEqual({ brandIds: ["b2"], mutedKinds: ["takedown_activity"], customized: false, lockedKinds: [] });
+  });
+
+  it("unions locked kinds into a customized member's muted kinds -- no override possible", () => {
+    const pref = { brandIds: [], mutedKinds: ["new_finding"] };
+    const policy = { defaultBrandIds: [], defaultMutedKinds: [], lockedKinds: ["mention_spike"] };
+    expect(effectivePreference(pref, policy)).toEqual({
+      brandIds: [],
+      mutedKinds: ["new_finding", "mention_spike"],
+      customized: true,
+      lockedKinds: ["mention_spike"],
+    });
+  });
+
+  it("keeps the member's own brand choice even when the org sets a default (already customized)", () => {
+    const pref = { brandIds: ["b1"], mutedKinds: [] };
+    const policy = { defaultBrandIds: ["b2"], defaultMutedKinds: [], lockedKinds: [] };
+    expect(effectivePreference(pref, policy).brandIds).toEqual(["b1"]);
   });
 });
 
