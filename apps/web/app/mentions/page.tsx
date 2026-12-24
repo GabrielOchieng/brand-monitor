@@ -14,6 +14,8 @@ import { Banner } from "../../components/ui/Banner";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Pill } from "../../components/threat/atoms";
 import { LoadingRegion, SkeletonList } from "../../components/Skeleton";
+import { Panel, PanelHeader, PanelBody } from "../../components/ui/Panel";
+import { MentionTrendChart, type MentionTrendPoint } from "../../components/mentions/MentionTrendChart";
 
 interface Mention {
   id: string;
@@ -36,6 +38,7 @@ interface MentionsResponse {
   total: number;
   totalPages: number;
   summary: { days: number; total: number; byCategory: Record<string, number>; bySentiment: Record<string, number> };
+  trend: MentionTrendPoint[];
 }
 
 const CATEGORIES = ["news", "complaint", "promotion", "general", "unlabelled"] as const;
@@ -131,6 +134,15 @@ export default function MentionsPage() {
           <Stat label="Most common" value={topCategory ? cap(topCategory[0]) : "–"} note={topCategory ? `${topCategory[1]} of ${summary.total}` : undefined} />
           <Stat label="Unlabelled" value={summary.byCategory.unlabelled ?? 0} note="not classified yet" />
         </StatStrip>
+      )}
+
+      {data && data.trend.some((p) => p.total > 0) && (
+        <Panel className="mb-4">
+          <PanelHeader title="Mention volume, last 14 days" />
+          <PanelBody>
+            <MentionTrendChart data={data.trend} />
+          </PanelBody>
+        </Panel>
       )}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">

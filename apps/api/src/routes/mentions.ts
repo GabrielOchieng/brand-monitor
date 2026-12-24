@@ -3,9 +3,11 @@ import { z } from "zod";
 import { authenticate } from "../lib/auth";
 import { withTenant } from "../lib/tenant";
 import { MENTION_CATEGORIES, MENTION_SENTIMENTS } from "../pipeline/brandMentions";
+import { buildMentionTrend } from "../lib/mentionTrend";
 
 const PAGE_SIZE = 20;
 const SUMMARY_DAYS = 7;
+const TREND_DAYS = 14;
 
 const QuerySchema = z.object({
   category: z.enum([...MENTION_CATEGORIES, "unlabelled"]).optional(),
@@ -59,7 +61,15 @@ export async function mentionRoutes(app: FastifyInstance) {
         byCategory[g.category ?? "unlabelled"] = (byCategory[g.category ?? "unlabelled"] ?? 0) + n;
         bySentiment[g.sentiment ?? "unlabelled"] = (bySentiment[g.sentiment ?? "unlabelled"] ?? 0) + n;
       }
-      return { total, rows, summary: { days: SUMMARY_DAYS, total: recentTotal, byCategory, bySentiment } };
+
+      const trendSince = new Date(Date.now() - TREND_DAYS * 24 * 60 * 60 * 1000);
+      const trendRows = await tx.brandMention.findMany({
+        where: { brandId: id, OR: [{ firstSeenAt: { gte: trendSince } }, { publishedAt: { gte: trendSince } }] },
+        select: { sentiment: true, firstSeenAt: true, publishedAt: true },
+      });
+      const trend = buildMentionTrend(trendRows, new Date(), TREND_DAYS);
+
+      return { total, rows, summary: { days: SUMMARY_DAYS, total: recentTotal, byCategory, bySentiment }, trend };
     });
     if (!result) return reply.status(404).send({ error: "not_found" });
 
@@ -70,6 +80,7 @@ export async function mentionRoutes(app: FastifyInstance) {
       total: result.total,
       totalPages: Math.max(1, Math.ceil(result.total / PAGE_SIZE)),
       summary: result.summary,
+      trend: result.trend,
     });
   });
 }
