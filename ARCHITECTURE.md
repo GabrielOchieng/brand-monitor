@@ -8,6 +8,13 @@ Status: **originally design-only; the MVP (Stages A–F) and a series of follow-
 ## As built (updated 2026-10-08)
 
 ### Shipped
+- **Mentions: volume trend chart (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 2):** `GET
+  /api/brands/:id/mentions` now also returns `trend`, a 14-day daily count stacked by sentiment
+  (`lib/mentionTrend.ts`, unit-tested, no schema change), bucketed by each mention's best-known
+  actual date (its `publishedAt` when set, `firstSeenAt` otherwise) so the chart doesn't
+  recreate the stale-timestamp problem item 1 fixed. Rendered with Recharts
+  (`components/mentions/MentionTrendChart.tsx`), reusing the page's existing sentiment colours
+  (`--sev-critical`/`--sev-low`/`--ok`) rather than a new palette.
 - **Mentions: real publish dates (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 1):** fixes
   mentions showing a long-old post as just discovered. `lib/tavily.ts` now requests
   `include_published_date` and maps `published_date` onto `TavilyResult`/`SearchResultLike`;
