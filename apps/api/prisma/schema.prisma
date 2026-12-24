@@ -621,6 +621,9 @@ model BrandMention {
   snippet       String?
   category      String? // news | complaint | promotion | general
   sentiment     String? // positive | neutral | negative
+  // Free-text labels an analyst adds by hand (MENTIONS_IMPROVEMENT_PLAN.md item 4) -- organizing
+  // only, no assignment or status: this feed stays read-only by design. Empty = no tags.
+  tags          String[]  @default([])
   // Failed labelling attempts; labelling stops retrying a mention after a few.
   labelAttempts Int       @default(0) @map("label_attempts")
   // The post's actual date, when Tavily could detect one (lib/tavily.ts, brandMentions.ts) --

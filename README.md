@@ -451,7 +451,10 @@ The parked-page detector sometimes misreads one scan of a live site, so alerts a
   (`lib/mentionTrend.ts`). After each run, a baseline-relative check compares today's mention and
   negative-sentiment counts against the trailing 14-day average and sends an in-app notification
   on a real spike -- not a fixed threshold, and not before a brand has enough history to have a
-  baseline at all (`lib/mentionSpike.ts`, `pipeline/socialSearchMonitorJob.ts`).
+  baseline at all (`lib/mentionSpike.ts`, `pipeline/socialSearchMonitorJob.ts`). Each mention can
+  carry free-text tags for organizing (no assignment or status, keeping the feed read-only by
+  design) -- added, removed and normalized (trimmed, deduped, capped) through
+  `PUT /api/mentions/:id/tags` (`lib/mentionTags.ts`).
 - **Fact-checks**: once a week, one search per brand on pesacheck.org. A new article about the
   brand raises an in-app notification (no finding; the article isn't the threat).
 

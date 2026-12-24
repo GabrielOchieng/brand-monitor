@@ -1,0 +1,1 @@
+ALTER TABLE "brand_mentions" ADD COLUMN "tags" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
