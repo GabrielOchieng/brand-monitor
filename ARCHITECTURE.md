@@ -8,6 +8,14 @@ Status: **originally design-only; the MVP (Stages A–F) and a series of follow-
 ## As built (updated 2026-10-08)
 
 ### Shipped
+- **Mentions: lightweight tagging (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 4):** a new
+  `BrandMention.tags` (`String[]`, default empty) lets an analyst add free-text labels to a
+  mention — organizing only, deliberately no assignment or status, so the feed stays read-only
+  by design. `PUT /api/mentions/:id/tags` replaces the full tag set each call (simpler and
+  race-free for a chip editor that always sends its current list); `lib/mentionTags.ts`
+  (`normalizeTags`, unit-tested) trims, lowercases, dedupes, and caps count/length server-side
+  regardless of what the client sends. `components/mentions/MentionTags.tsx` is a small chip
+  editor on each mention row, hidden (read-only) in a platform admin's view-only session.
 - **Mentions: baseline-relative spike alert (2026-12-24, `MENTIONS_IMPROVEMENT_PLAN.md` item 3):**
   after each brand's daily social search, `lib/mentionSpike.ts` (`detectMentionSpike`, unit-tested,
   no schema change) compares today's mention count and negative-sentiment count against the

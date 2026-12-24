@@ -1,9 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { authenticate } from "../lib/auth";
+import { authenticate, requireRole } from "../lib/auth";
 import { withTenant } from "../lib/tenant";
 import { MENTION_CATEGORIES, MENTION_SENTIMENTS } from "../pipeline/brandMentions";
 import { buildMentionTrend } from "../lib/mentionTrend";
+import { MAX_TAGS, normalizeTags } from "../lib/mentionTags";
+
+const TagsSchema = z.object({ tags: z.array(z.string().max(200)).max(MAX_TAGS * 2) });
 
 const PAGE_SIZE = 20;
 const SUMMARY_DAYS = 7;
@@ -83,4 +86,26 @@ export async function mentionRoutes(app: FastifyInstance) {
       trend: result.trend,
     });
   });
+
+  // Free-text organizing labels, no assignment/status -- the feed stays read-only by design
+  // (MENTIONS_IMPROVEMENT_PLAN.md item 4). Replaces the full tag set each call: simpler and
+  // race-free for a chip-style editor that always sends its current full list.
+  app.put(
+    "/api/mentions/:id/tags",
+    { preHandler: [authenticate, requireRole("owner", "admin", "analyst")] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const parsed = TagsSchema.safeParse(request.body);
+      if (!parsed.success) return reply.status(400).send({ error: "invalid_request", details: parsed.error.flatten() });
+      const tags = normalizeTags(parsed.data.tags);
+
+      const mention = await withTenant(request.auth!.orgId, async (tx) => {
+        const existing = await tx.brandMention.findUnique({ where: { id } });
+        if (!existing) return null;
+        return tx.brandMention.update({ where: { id }, data: { tags } });
+      });
+      if (!mention) return reply.status(404).send({ error: "not_found" });
+      return reply.send(mention);
+    }
+  );
 }

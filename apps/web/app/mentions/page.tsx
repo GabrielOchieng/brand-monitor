@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useBrands } from "../../lib/brand";
 import { apiFetch } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { cleanSnippet, fullDate, timeAgo } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -16,6 +17,7 @@ import { Pill } from "../../components/threat/atoms";
 import { LoadingRegion, SkeletonList } from "../../components/Skeleton";
 import { Panel, PanelHeader, PanelBody } from "../../components/ui/Panel";
 import { MentionTrendChart, type MentionTrendPoint } from "../../components/mentions/MentionTrendChart";
+import { MentionTags } from "../../components/mentions/MentionTags";
 
 interface Mention {
   id: string;
@@ -26,6 +28,7 @@ interface Mention {
   snippet: string | null;
   category: string | null;
   sentiment: string | null;
+  tags: string[];
   publishedAt: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
@@ -59,6 +62,9 @@ const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-md border p
 export default function MentionsPage() {
   const { selected } = useBrands();
   const brandId = selected?.id ?? null;
+  // A platform admin's read-only view can't edit tags (the API itself refuses non-GET
+  // requests then; this just hides the editor instead of showing a control that would fail).
+  const readOnly = !!useSession().me?.adminView;
   const [filters, setFiltersState] = useState({ category: "", sentiment: "", platform: "" });
   const [page, setPage] = useState(1);
   const [data, setData] = useState<MentionsResponse | null>(null);
@@ -223,6 +229,14 @@ export default function MentionsPage() {
                     <Pill tone={m.category === "complaint" ? "warn" : "neutral"}>{m.category ? cap(m.category) : "Unlabelled"}</Pill>
                     {m.sentiment && <Pill tone={SENTIMENT_TONE[m.sentiment]}>{cap(m.sentiment)}</Pill>}
                   </div>
+                  <MentionTags
+                    mentionId={m.id}
+                    tags={m.tags}
+                    readOnly={readOnly}
+                    onChange={(tags) =>
+                      setData((prev) => (prev ? { ...prev, mentions: prev.mentions.map((row) => (row.id === m.id ? { ...row, tags } : row)) } : prev))
+                    }
+                  />
                 </div>
               </li>
             );
