@@ -91,6 +91,9 @@ export interface BrandCompareStats {
   avgOpenScore: number;
   takedownsLast30Days: number;
   openTakedownCount: number;
+  // Mentions feed volume, last 30 days (pipeline/brandMentions.ts) -- the basis for share of
+  // voice across the org's own monitored brands on the Compare page.
+  mentions30Days: number;
 }
 
 export function severityForScore(score: number): Severity {

@@ -112,4 +112,42 @@ export function TrendCompareChart({ data, className }: { data: BrandCompareStats
   );
 }
 
+// Share of voice: each brand's slice of the org's total mentions feed volume, last 30 days
+// (MENTIONS_IMPROVEMENT_PLAN.md item 5). One 100%-stacked horizontal bar rather than a pie --
+// easier to compare adjacent segment widths than wedge areas, and it reuses the same
+// categorical palette and stacked-bar shape as the severity chart above.
+export function ShareOfVoiceChart({ data, className }: { data: BrandCompareStats[]; className?: string }) {
+  const chartBrands = data.slice(0, MAX_CHART_SERIES);
+  const total = chartBrands.reduce((sum, b) => sum + b.mentions30Days, 0);
+  const row: Record<string, number | string> = { name: "Mentions, last 30 days" };
+  for (const b of chartBrands) row[b.brand.name] = b.mentions30Days;
+
+  return (
+    <div className={cn("h-[88px] w-full", className)}>
+      <ResponsiveContainer>
+        <BarChart data={[row]} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 4 }} barSize={28}>
+          <XAxis type="number" hide />
+          <YAxis type="category" dataKey="name" hide />
+          <Tooltip
+            content={
+              <ChartTooltip
+                formatLabel={(name) => {
+                  const brand = chartBrands.find((b) => b.brand.name === name);
+                  const pct = total > 0 && brand ? Math.round((brand.mentions30Days / total) * 100) : 0;
+                  return `${name} (${pct}%)`;
+                }}
+              />
+            }
+            cursor={{ fill: "var(--hover)" }}
+          />
+          <Legend iconType="square" iconSize={9} formatter={(value) => <span className="text-xs text-muted-foreground">{value}</span>} />
+          {chartBrands.map((b, i) => (
+            <Bar key={b.brand.id} dataKey={b.brand.name} name={b.brand.name} stackId="sov" fill={SERIES_COLORS[i]} stroke="var(--card)" strokeWidth={2} radius={i === chartBrands.length - 1 ? [0, 4, 4, 0] : 0} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export { SERIES_COLORS, MAX_CHART_SERIES };
