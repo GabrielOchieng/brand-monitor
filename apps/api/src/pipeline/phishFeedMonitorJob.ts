@@ -47,14 +47,18 @@ export async function runPhishFeedMonitorJob(): Promise<void> {
 
 async function matchBrand(brandId: string, organizationId: string, urls: string[]): Promise<void> {
   const brand = await withTenant(organizationId, (tx) =>
-    tx.brand.findUniqueOrThrow({ where: { id: brandId }, include: { domains: true } })
+    tx.brand.findUniqueOrThrow({ where: { id: brandId }, include: { domains: true, keywords: true } })
   );
   const brandRoot = brand.primaryDomain.split(".")[0].toLowerCase();
   const ownDomains = [brand.primaryDomain.toLowerCase(), ...brand.domains.map((d) => d.domain.toLowerCase())];
   const isOwn = (host: string) => ownDomains.some((o) => host === o || host.endsWith(`.${o}`));
+  const abbreviations = brand.keywords.filter((k) => k.type === "root_abbreviation").map((k) => k.keyword.toLowerCase());
+  const keywords = brand.keywords
+    .filter((k) => k.type === "concat_term" || k.type === "concat_term_core")
+    .map((k) => k.keyword.toLowerCase());
   // Matched against the whole URL, not just the host: on shared hosting the brand is
   // often only in the path.
-  const matches = brandMatcher(brandRoot);
+  const matches = brandMatcher(brandRoot, { abbreviations, keywords });
 
   for (const raw of urls) {
     if (!matches(raw.toLowerCase())) continue;

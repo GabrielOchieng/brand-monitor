@@ -96,6 +96,17 @@ Render + Neon are retired (suspended/kept as rollback until ~2026-11-26); see DE
    (~390k/day, ~890 TLDs incl. .ke, from Stamus Labs) runs alongside it daily. SANS ISC's recent-domains feed (CT + zone files, ~335k/day) was added the same day
    (`isc_recent`; its commercial-use terms are still to be confirmed with ISC). Keywords can be marked paired
    (`concat_term_core`) in the Keywords panel since 2026-10-20; Jambojet's 6 core words are paired in prod.
+   All of the above (plus discovery's own guessing and the phishing feed) match on the brand's full
+   root ("jambojet") or a single-edit typo of it, so they all missed `flyjamboexpress.online`
+   (Dec 2026 live squat), which drops "jet" entirely. Fixed 2026-12-30: `BrandKeyword.type` gained
+   `root_abbreviation` ("jambo"), and `brandMatcher()` (`pipeline/nrdMonitorJob.ts`) now also matches
+   an abbreviation compounded with one of the brand's own concat keywords (never the abbreviation
+   alone — still too generic, see `MIN_VARIANT_LENGTH`'s comment). Added "express" as a concat
+   keyword too. **Not yet applied to prod**: this needs `npm run seed` rerun there (idempotent
+   upsert) to actually create the `jambo`/`express` keyword rows on the live Jambojet brand — until
+   then the code ships but the matcher sees no abbreviations. The feed-based sources only look
+   forward from when they run, so this also doesn't retroactively surface `flyjamboexpress.online`
+   itself; submit it as a manual finding to start tracking/takedown on it now.
 5. Smaller: no error tracking; rate limits are in-memory only (`lib/rateLimit.ts`).
 6. Screenshots live on a Dokploy volume (mounted 2026-11-20; before that every deploy wiped them),
    not backed up, and each scan overwrites the finding's only screenshot (a dead page can replace

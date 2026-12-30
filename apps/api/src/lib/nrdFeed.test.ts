@@ -55,4 +55,19 @@ describe("brandMatcher", () => {
   it("ignores short fragments that match unrelated names", () => {
     expect(m("jamboreekindy.com.au")).toBe(false);
   });
+
+  describe("with an abbreviation + keyword option", () => {
+    const withAbbrev = brandMatcher("jambojet", { abbreviations: ["jambo"], keywords: ["fly", "express"] });
+
+    it("matches a truncated brand root compounded with a known keyword (real flyjamboexpress.online squat)", () => {
+      expect(withAbbrev("flyjamboexpress.online")).toBe(true);
+    });
+    it("still ignores the bare abbreviation with no keyword present", () => {
+      expect(withAbbrev("jamboreekindy.com.au")).toBe(false);
+      expect(withAbbrev("hellojambo.com")).toBe(false);
+    });
+    it("still ignores a keyword with no abbreviation present", () => {
+      expect(withAbbrev("flyexpress.com")).toBe(false);
+    });
+  });
 });
