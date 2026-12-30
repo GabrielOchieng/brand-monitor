@@ -29,9 +29,29 @@ let hageziProcessedDate: string | null = null;
 // "jamboreekindy.com.au"); the exact brand root is always matched regardless.
 const MIN_VARIANT_LENGTH = 6;
 
-export function brandMatcher(brandRoot: string): (domain: string) => boolean {
+export interface BrandMatchOptions {
+  // Short/common forms of the brand name (BrandKeyword.type "root_abbreviation", e.g.
+  // "jambo" for "jambojet") -- too generic to match alone (same reasoning as
+  // MIN_VARIANT_LENGTH above), so only trusted together with one of the brand's own
+  // concat keywords. Added after flyjamboexpress.online (Dec 2026) went undetected: it
+  // drops "jet" entirely, a 3-char deletion that no single-edit typo variant produces.
+  abbreviations?: string[];
+  keywords?: string[];
+}
+
+export function brandMatcher(brandRoot: string, options: BrandMatchOptions = {}): (domain: string) => boolean {
   const needles = [brandRoot, ...typoVariants(brandRoot).filter((v) => v.length >= MIN_VARIANT_LENGTH)];
-  return (domain) => needles.some((n) => domain.includes(n));
+  const abbreviations = options.abbreviations ?? [];
+  const keywords = options.keywords ?? [];
+  return (domain) => {
+    if (needles.some((n) => domain.includes(n))) return true;
+    return (
+      abbreviations.length > 0 &&
+      keywords.length > 0 &&
+      abbreviations.some((a) => domain.includes(a)) &&
+      keywords.some((k) => domain.includes(k))
+    );
+  };
 }
 
 function utcDate(daysAgo: number, now: Date): string {
@@ -110,12 +130,16 @@ export type BrandMatch = { brandId: string; organizationId: string; keep: (domai
 
 export async function loadBrandMatch(brandId: string, organizationId: string): Promise<BrandMatch> {
   const brand = await withTenant(organizationId, (tx) =>
-    tx.brand.findUniqueOrThrow({ where: { id: brandId }, include: { domains: true } })
+    tx.brand.findUniqueOrThrow({ where: { id: brandId }, include: { domains: true, keywords: true } })
   );
   const brandRoot = brand.primaryDomain.split(".")[0].toLowerCase();
   const ownDomains = [brand.primaryDomain.toLowerCase(), ...brand.domains.map((d) => d.domain.toLowerCase())];
   const isOwn = (d: string) => ownDomains.some((o) => d === o || d.endsWith(`.${o}`));
-  const matches = brandMatcher(brandRoot);
+  const abbreviations = brand.keywords.filter((k) => k.type === "root_abbreviation").map((k) => k.keyword.toLowerCase());
+  const keywords = brand.keywords
+    .filter((k) => k.type === "concat_term" || k.type === "concat_term_core")
+    .map((k) => k.keyword.toLowerCase());
+  const matches = brandMatcher(brandRoot, { abbreviations, keywords });
   return { brandId, organizationId, keep: (d) => matches(d) && !isOwn(d) };
 }
 

@@ -18,8 +18,16 @@ const CONCAT_KEYWORDS = [
   "bookfly", "flybook", "mybooking", "securelogin", "verifyaccount",
   // Airline-specific terms -- generic enough to apply to any airline brand, not
   // Jambojet-specific phrasing, so this list stays reusable for a future second brand.
-  "airways", "airlines", "checkin", "miles", "reservations", "tickets",
+  "airways", "airlines", "checkin", "miles", "reservations", "tickets", "express",
 ];
+
+// Short/common forms of the brand name (BrandKeyword.type "root_abbreviation") -- too
+// generic to match alone in nrdMonitorJob.ts's brandMatcher (same reasoning as its
+// MIN_VARIANT_LENGTH cutoff), so only trusted there together with a concat keyword.
+// Added after flyjamboexpress.online (Dec 2026) went undetected: it drops "jet" from
+// "jambojet" entirely, a 3-char deletion that no single-edit typo variant produces.
+// Brand-specific by nature (unlike CONCAT_KEYWORDS), so this stays a short, curated list.
+const ROOT_ABBREVIATIONS = ["jambo"];
 
 // A small, curated subset of CONCAT_KEYWORDS also gets automatically paired with itself
 // (permutations.ts's bounded 2-way combination) -- short, generic, high-signal
@@ -160,6 +168,13 @@ async function main() {
       // one, promoting existing keywords to concat_term_core) would never retroactively
       // apply to an already-seeded row on re-run.
       update: { type },
+    });
+  }
+  for (const kw of ROOT_ABBREVIATIONS) {
+    await prisma.brandKeyword.upsert({
+      where: { brandId_keyword: { brandId: brand.id, keyword: kw } },
+      create: { brandId: brand.id, keyword: kw, type: "root_abbreviation" },
+      update: { type: "root_abbreviation" },
     });
   }
 
